@@ -1,0 +1,113 @@
+The better version of PumpFun.
+Launch a regular PumpFun coin, but with +10 built-in features that actually reward holders.
+
+# PympFun
+
+**Tagline:** *Instant Meme Launches, Real Holder Utility — The Responsible Launchpad for Solana*
+
+---
+
+## 🌊 Overview
+
+**PympFun** is a Solana-native launchpad and aggregator that keeps the one-click spirit of PumpFun while adding real, verifiable utility for creators *and* holders.
+
+Anyone can create a memecoin instantly — no code, no liquidity setup, no complicated contracts — but every launch on PympFun ships with configurable, on-chain economics: transparent fee splits, automated buyback & burn, staking pools for holder rewards, and optional migration to AMM liquidity. PympFun connects social discovery, analytics, and market-making tools into a single web app so creators can launch virally *and* communities capture durable value.
+
+Built to be simple, auditable, and realistic: economics are encoded in Anchor programs on Solana, heavy operations are handled safely with monitored cranks, and platform defaults favor anti-rug, anti-whale measures and clear risk disclosures.
+
+Domain: `https://pympfun.app`
+
+---
+
+## 🔑 Key Features
+
+* **One-click Token Launch (No-code)**
+  Deploy a new token and bonding-curve market in minutes. Choose a tokenomics template or customize fee splits before launch.
+
+* **Configurable Fee Splits**
+  Trading fees are transparently split on-chain between platform treasury, creator allotment, buyback pool, and staking rewards — creators can’t silently reroute funds.
+
+* **Automated Buyback & Burn**
+  Accumulated buyback treasury executes controlled purchases and burns based on verifiable thresholds and swap strategies to support price dynamics.
+
+* **Stake-to-Earn Holder Rewards**
+  Instead of expensive per-transfer reflections, holders stake tokens to earn a share of fee revenue — time-weighted and claimable on-chain.
+
+* **AMM Graduation & Liquidity Migration**
+  When criteria are met, tokens can “graduate” to AMM pools (Raydium/Orca) with helper flows for pool seeding and optional liquidity locking.
+
+* **Market Maker Toolkit**
+  Strategy library and bot tooling for creators or community operators: VWAP buybacks, ladder buys, passive quoting — with dry-run simulation.
+
+* **Social Discovery & Trending Feed**
+  Aggregated marketplace with trending tokens, creator pages, live events, and social signals to discover viral launches.
+
+* **Indexing & Analytics**
+  Real-time charts, holder distribution, trade history, and on-chain transparency for every PDA involved.
+
+* **Safety & Transparency Built-In**
+  Immutable launch parameters, optional creator vesting/locking, timelocks on admin actions, public audits, and clear risk disclaimers.
+
+* **+10 Sellable Differentiators (summary)**
+
+  1. Verifiable on-chain fee routing (transparent PDAs)
+  2. Deterministic buyback engine with DEX CPI (auditable)
+  3. Stake-to-earn pools (gas-efficient rewards)
+  4. Assisted AMM migration + liquidity locking
+  5. Prebuilt MM strategies + simulator
+  6. Launch templates tuned for virality & safety
+  7. Anti-whale and anti-rug guardrails by default
+  8. Trending/social discovery & creator pages
+  9. Full Anchor IDLs & SDKs for integrators
+  10. Audit + bug bounty + timelock governance readiness
+
+---
+
+## 🛠️ The Product
+
+* **Launch Wizard**
+  Simple, guided flow: name & symbol → choose curve & supply → pick tokenomics template → preview immutable on-chain params → sign and mint.
+
+* **Token Dashboard**
+  Price chart, bonding-curve buy/sell widget, fee flow visualizer, staking panel, buyback history, holder snapshots, and creator controls.
+
+* **Creator Console**
+  Manage fee withdrawals (with vesting), set buyback strategies, configure AMM migration rules, and monitor community metrics.
+
+* **Buyback Engine & Crank**
+  Off-chain workers (cranks) safely trigger on-chain buybacks when thresholds met; operators use secure KMS signing and monitoring dashboards.
+
+* **MM & Bot Studio**
+  Prebuilt and customizable strategies with simulators so teams can test buyback / quoting strategies before executing on live markets.
+
+* **Docs & SDK**
+  Full developer docs (Anchor IDLs, CPI examples for DEXs), OpenAPI indexer, and SDKs (TS + Python) for integrators.
+
+* **Governance (optional)**
+  Token-weighted proposals for platform parameter changes, audited timelocks, and DAO treasury integration for matured projects.
+
+---
+
+## 🔐 Responsible Design Notes
+
+* PympFun is explicitly **not** an investment advisor. Memecoins are high-risk and highly speculative.
+* All economic rules are on-chain and auditable; creators are encouraged (and disincentivized from) rug behavior via vesting/locks.
+* Buyback and MM strategies are **deterministic and configurable** — not promises of price appreciation.
+* Emergency pause, multi-sig operator controls, and bug bounty programs are standard before mainnet launch.
+* **Brand note:** PympFun is inspired by the instant-launch experience of PumpFun and aims to be the “better version of PumpFun” by adding verifiable economic plumbing and safety features. PympFun is an independent product and is not an official PumpFun product unless explicitly partnered.
+
+---
+
+## 🔗 Social & Community
+
+* Website: [https://pympfun.app](https://pympfun.app)
+* Docs: [https://pympfun.app/docs](https://pympfun.app/docs)
+* Twitter (X): [https://twitter.com/pympfun](https://twitter.com/pympfun) (placeholder)
+* Discord: [https://discord.gg/pympfun](https://discord.gg/pympfun) (placeholder)
+* GitHub: [https://github.com/pympfun](https://github.com/pympfun) (placeholder)
+
+---
+
+## Short pitch (one sentence)
+
+PympFun gives anyone the viral speed of instant memecoin launches — while turning creator fees into verifiable, on-chain mechanisms (buybacks, staking rewards, and market tools) so communities can capture real utility and growth on Solana.

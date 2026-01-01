@@ -11,9 +11,9 @@ localPort = 5000
 externalPort = 80
 
 [deployment]
-run = ["bash", "-c", "cd Test-Run && npm start"]
+run = ["npm", "start"]
 deploymentTarget = "autoscale"
-build = ["bash", "-c", "cd Test-Run && npm run build"]
+build = ["npm", "run", "build"]
 
 [workflows]
 runButton = "Project"
@@ -31,10 +31,10 @@ args = "Start application"
 name = "Start application"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd Test-Run && npm run dev"
-waitForPort = 5000
-
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 5000

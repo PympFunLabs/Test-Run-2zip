@@ -1,0 +1,445 @@
+# PympFun — Production Blueprint (web app + docs + integration stack)
+
+**Domain:** `pympfun.app`
+**Audience:** degens / meme-coin creators / community holders / devs on Solana
+**Goal:** Build a production-grade, Solana-native launchpad aggregator that preserves Pump.fun’s no-code launch experience and adds robust, realistic, on-chain tokenomics (buyback, stake rewards, MM tooling), DEX graduation, and an operator-safe automation layer — all audit-ready and buildable by your dev team.
+
+---
+
+## Executive summary (one-paragraph)
+
+PympFun is a Solana launchpad + aggregator webapp that lets anyone create a memecoin instantly (no-code), while giving creators and holders real, programmable utility from fees: configurable fee splits (treasury, buyback, holder rewards), on-chain bonding-curve liquidity, automated buyback & burn via an off-chain crank or on-chain trigger, optional migration to AMM pools (Raydium/Orca) when thresholds are met, plus staking/lock options and analytics. The system is implemented with Anchor (Rust) on-chain programs, a React/Next.js frontend using Solana wallet adapters, an indexer + backend for analytics and cranks, and production infra (managed node providers, CI/CD, monitoring, audits). The blueprint below covers functional design, on-chain program interfaces, integration tech stack, infra, docs layout, and a pragmatic roadmap.
+
+---
+
+# 1 — Product / Feature Specification (MVP → v1 → v2)
+
+## Core principles
+
+* **Permissionless, instant creation** like Pump.fun (one click token launch).
+* **On-chain transparency**: all economic rules encoded on Solana programs.
+* **Feasible automation**: use off-chain cranks / scheduled workers where required (Solana limited for cron-like ops).
+* **Realistic economics**: avoid promises of guaranteed profits; provide configurable, verifiable mechanics.
+* **Security-first**: audits, tests, and monitoring mandatory.
+
+## Feature table (high-level)
+
+| Feature                               |                           MVP | v1                                            | v2                                               |
+| ------------------------------------- | ----------------------------: | --------------------------------------------- | ------------------------------------------------ |
+| No-code token launch (bonding-curve)  |                             ✅ | ✅ (extra tokenomics templates)                | ✅ (custom curve editor)                          |
+| Fee split config (creator fee)        |             ✅ (fixed options) | ✅ (custom percents)                           | ✅ (time-weighted, tiered fees)                   |
+| Buyer / seller via bonding curve      |                             ✅ | ✅                                             | ✅                                                |
+| Buyback & burn automation             |  ✅ (off-chain crank triggers) | ✅ (threshold schedules, swap strategies)      | ✅ (on-chain buyback triggers + MM integration)   |
+| Holder rewards / staking pool         | ✅ (staking pool distribution) | ✅ (time-weighted rewards)                     | ✅ (liquidity mining, multi-asset rewards)        |
+| AMM migration / graduation            |                    ✅ (manual) | ✅ (automated criteria)                        | ✅ (seamless liquidity migration + locking)       |
+| Market making support                 |                             ❌ | ✅ (bot toolkit + strategy library)            | ✅ (on-chain passive MM + limit order mechanisms) |
+| Social aggregator (trending, streams) |                     ✅ (basic) | ✅ (streaming, creator pages)                  | ✅ (on-platform events, NFT tickets)              |
+| Analytics / activity indexer          |                             ✅ | ✅ (advanced metrics)                          | ✅ (on-chain ML signals)                          |
+| Governance / DAO                      |                             ❌ | ✅ (token vote for platform parameter changes) | ✅ (full DAO treasury)                            |
+
+---
+
+# 2 — Tokenomics / Fee Model (concrete, configurable)
+
+Default suggested split (configurable per launch):
+
+* **Trading fee**: 1.0% per trade (configurable 0.5%–2.0%)
+* Fee distribution (default):
+
+  * **Platform fee**: 10% of fee → PympFun treasury (platform ops/marketing)
+  * **Creator fee**: 20% → Creator wallet (or vesting)
+  * **Buyback treasury**: 40% → On-chain BUYBACK pool (accumulates SOL/USDC)
+  * **Holder rewards / staking**: 25% → Staking pool (users stake token to claim)
+  * **Reserve / misc**: 5% → contingency (configurable)
+
+**Behavioral rules**
+
+* Creator may opt into vesting/lock for creator fees (anti-rug).
+* Buyback executes when buyback treasury reaches threshold (e.g., 10 USDC-equivalent) — swap on DEX to native token and burn/lock.
+* Holder rewards are paid into a staking pool; to avoid expensive per-transfer reflection on Solana, use **stake-to-earn**: holders stake their tokens into the pool; stake snapshots and time-weighted distribution applied. (This avoids scanning millions of accounts every tx.)
+* Maximum per-address buy limit at launch (anti-whale) — config param.
+
+**Why stake model?** Solana lacks gas-free global transfer hooks like ERC20 transfer hooks. On-chain per-transfer reflection is expensive and fragile. A staking pool distributes rewards efficiently and is fully on-chain with low-cost claim operations.
+
+---
+
+# 3 — On-chain architecture (programs & accounts)
+
+Implement with **Anchor** (Rust) for safety and developer ergonomics.
+
+## Programs (modules)
+
+1. **LaunchManager**
+
+   * CreateLaunch instruction: deploys launch config PDA, mints native token (Mint account), sets bonding curve params, fee splits, anti-whale limits.
+   * CloseLaunch, UpdateLaunch (some params immutable post-launch; others configurable with governance).
+
+2. **BondingCurve**
+
+   * buy(), sell(): handle SOL <> token conversion using an algorithmic curve (e.g., linear or Bancor-like discrete math).
+   * compute_price(): view instruction for UI.
+   * Uses PDAs: `curve_state` stores reserves, supply data.
+
+3. **FeeManager**
+
+   * Collects fee portion on each buy/sell, splits according to launch config into PDAs: buyback_treasury, staking_treasury, creator_vesting, platform_treasury.
+   * Exposes withdraw functions guarded by constraints.
+
+4. **StakingPool**
+
+   * stake(), unstake(), claim_rewards().
+   * Tracks stake shares and time-weighted accrual. Pools funded from `staking_treasury`.
+
+5. **BuybackManager**
+
+   * `queue_buyback` instructs the buyback state. Off-chain crank will call `execute_buyback` when threshold met. `execute_buyback` uses a DEX swap CPI (Raydium/Orca) to buy token into burn or lock account.
+
+6. **AMMMigration**
+
+   * create_pool(), fund_pool(), migrate_liquidity(): helper to create/seed AMM liquidity when conditions met.
+
+7. **Governance (optional)**
+
+   * For platform-level parameters (percent caps, blacklists), simple on-chain DAO via token-weighted voting.
+
+## Important on-chain patterns
+
+* **PDAs** for program-owned accounts (immutable authority).
+* **CPI to DEXs**: integrate with Raydium/Orca/Serum via Cross-Program Invocation for swaps and pool creation.
+* **Oracles**: Pyth or Switchboard to get SOL/USDC prices (for thresholding buyback in stable terms).
+* **Crank-safety**: cranked operations must include slippage protections and reentrancy guards.
+* **Permissions**: creator cannot change fee splits after launch unless explicitly allowed by upgradeable governance and time-lock.
+* **Auditable events**: emit logs for every fund movement.
+
+---
+
+# 4 — Off-chain Automation & Indexing
+
+## Why off-chain?
+
+Some actions (timed buybacks, market-maker bots, analytics aggregation) are much cheaper and practical off-chain, triggered by “crank” workers that call on-chain instructions.
+
+### Components
+
+* **Indexer** (primary): listens to Solana RPC events (or Helius/webhooks) and writes normalized events to Postgres. Responsibilities:
+
+  * Build token lists, holder snapshots, trade volumes, trending metrics.
+  * Provide REST/GraphQL API for frontend.
+
+* **Crank worker(s)**:
+
+  * Schedule buyback execution, convert accumulated treasury to token and call `execute_buyback`.
+  * Run MM strategies: passive orders, rebalancing, using DEX CPI or off-chain limit orders (Serum).
+  * Environment: Node.js/TypeScript or Rust, containerized, with signers stored in HSM or secure KMS.
+
+* **Bot framework**:
+
+  * Strategy plugin interface (VWAP buybacks, time-weighted purchases, ladder buys).
+  * Simulator for dry-run before on-chain execution (risk control).
+
+* **Alerting & monitoring**:
+
+  * Prometheus/Grafana for metrics, Sentry for errors, on-call alerts (PagerDuty/Slack).
+
+---
+
+# 5 — Frontend & UX
+
+## Tech
+
+* **Framework**: Next.js (App Router), TypeScript, React.
+* **UI**: Tailwind CSS + shadcn/ui, Framer Motion for interactions.
+* **Wallets**: `@solana/wallet-adapter` (Phantom, Solflare, Slope, Sollet).
+* **State / data**: React Query / SWR, WebSocket for live updates.
+* **Charts**: Recharts or lightweight charting, with on-demand queries to the Indexer.
+
+## Key pages / flows
+
+1. **Homepage**: trending tokens, create token button, quick stats, search.
+2. **Create Token (Wizard)**:
+
+   * Step 1: Basic name, symbol, supply, initial curve type.
+   * Step 2: Tokenomics template selection (default / reward-heavy / buyback-heavy / creator-centric).
+   * Step 3: Fee split confirmation, anti-whale limits, staking options, AMM graduation rules.
+   * Step 4: Preview + confirm (shows on-chain parameters, read-only) → sign with wallet.
+3. **Token Dashboard**: price chart, volume, holder distribution, buy/sell widget (bonding curve), fee sinks, staking panel, creator page, social feed.
+4. **Creator console**: manage token settings (allowed minor edits), withdraw creator fee (with vesting), start migration to AMM, set buyback strategy params.
+5. **Staking UI**: stake/unstake, claim rewards, view APY, historical distributions.
+6. **Admin/Operator UI**: monitoring for cranks, issue emergency pause, view audits.
+
+**Important UX cues**
+
+* Clearly show immutable on-chain parameters before launch.
+* Show disclaimers & risk banners (memecoins high risk).
+* Visualize fee flows (pie chart) so users know where fees go.
+
+---
+
+# 6 — Integration Tech Stack (concrete)
+
+## On-chain
+
+* **Language / framework:** Rust + Anchor (latest stable).
+* **DEX integrations (CPI):** Raydium, Orca, Serum (ensure version compatibility).
+* **Oracle:** Pyth Network (Solana-native), Switchboard (fallback).
+* **Node Providers / Indexing:** Helius (webhooks + parsed transactions) or QuickNode (RPC + websocket); optional build-your-own indexer using `solana-ledger` + Postgres.
+* **Wallets:** Phantom, Solflare, Sollet via `@solana/wallet-adapter`.
+
+## Backend & Crank
+
+* **Language:** TypeScript (Node.js) or Rust for performance-critical workers.
+* **Indexing DB:** PostgreSQL (timescale for time-series optional).
+* **Cache / Queue:** Redis + BullMQ (for job queue), or RabbitMQ.
+* **Key management:** AWS KMS / GCP KMS or Hashicorp Vault for storing worker signer keys. Use ephemeral signing (keep keys offline where possible).
+* **Hosting:** Kubernetes (EKS/GKE) for workers and indexer, or managed containers (Fly.io) for simplicity.
+* **APIs:** GraphQL (Hasura optional) or REST with OpenAPI spec.
+* **Monitoring & logs:** Prometheus, Grafana, Sentry, Loki.
+
+## Frontend
+
+* **Hosting:** Vercel (Next.js) for frontend CDN.
+* **Auth:** Wallet-only authentication (no password). Optional OAuth for community features.
+* **CI/CD:** GitHub Actions — runs Anchor tests, Rust unit/integration tests, front-end builds, and automatic deploys.
+
+## Dev tooling
+
+* **Testing:** Anchor localnet testing; unit tests in Rust; TypeScript integration tests using solana-test-validator.
+* **Security:** MythX-like tools for Rust? Use manual code reviews and third-party audits (Trail of Bits, Certik, Halborn). Fuzz testing via cargo-fuzz.
+* **Simulators:** On-chain economic simulator (Python / TypeScript) to simulate buy/sell, buyback effect.
+
+---
+
+# 7 — API & Data contracts (examples)
+
+### REST endpoints (indexer)
+
+* `GET /v1/tokens` — list tokens with metrics (volume24h, holders, trendingScore).
+* `GET /v1/tokens/:mint` — token details, launch config, fee split, PDAs.
+* `POST /v1/crank/buyback/:mint` — trigger buyback (auth: operator), or public execute if threshold met.
+* `GET /v1/tokens/:mint/holders?page&limit` — holder distribution.
+* `GET /v1/tokens/:mint/chart?range=24h|7d|30d` — price/volume series.
+
+Provide OpenAPI spec in docs (see docs section).
+
+---
+
+# 8 — Database schema (core tables)
+
+* `tokens` (mint, name, symbol, creator_pubkey, launch_date, curve_type, fee_split_json, status)
+* `token_metrics` (mint, timestamp, price, volume, marketcap)
+* `trades` (tx_sig, mint, buyer, seller, amount, price, fee)
+* `holders` (mint, owner_pubkey, balance_snapshot, last_update)
+* `staking_positions` (id, mint, owner, amount, stake_start, stake_shares)
+* `buyback_events` (id, mint, timestamp, input_amount, output_tokens, burn_address)
+* `jobs` (cron job logs, status)
+
+---
+
+# 9 — Security / Risk mitigations (must-have list)
+
+* **Smart contract audits** (2 independent firms).
+* **Bug bounty** before mainnet launch (HackerOne/Immunefi).
+* **Timelocks** on admin-critical functions (e.g., platform fee changes) — at least 48–72 hours.
+* **Creator safeguards**: require creators to opt-in for features that look like team-controlled (e.g., creator immediate withdrawal); prefer vests.
+* **Emergency pause**: on-chain circuit breaker to pause buys/sells in catastrophic cases.
+* **KMS + hardware signing** for crank operators (no private keys in plaintext).
+* **Slippage protections** and max slippage params on buyback to avoid price manipulation.
+* **Transparency UI**: show all PDAs and contract code links, plus audit badges.
+
+---
+
+# 10 — Roadmap (deliverable timeline, pragmatic)
+
+> Assume a dev team: 2 Rust/Anchor devs, 2 fullstack engineers (React + Node), 1 infra/devops, 1 product/PM, 1 auditor/QA.
+
+**Phase 0 — Prebuild (2–4 weeks)**
+
+* Finalize spec, tokenomics templates, architecture diagrams.
+* Set up repos, Anchor workspace, CI/CD, localnet tests.
+* Create economic simulator and run scenarios.
+
+**Phase 1 — MVP (8–12 weeks)**
+
+* On-chain: LaunchManager + BondingCurve + FeeManager (basic split).
+* Frontend: Create token flow + token dashboard + buy/sell widget.
+* Indexer: basic trades + metrics + REST endpoints.
+* Off-chain: simple buyback crank worker (manual trigger supported).
+* Tests: unit + integration tests.
+* Deploy to devnet, security review.
+
+**Phase 2 — v1 (8–12 weeks)**
+
+* StakingPool + claimable rewards.
+* AMM migration helper + CPI to Raydium/Orca.
+* Creator console + vesting.
+* Analytics advanced metrics + trending algorithm.
+* UI polishing, accessibility.
+
+**Phase 3 — v2 (12+ weeks)**
+
+* Market-maker bot library + strategy editor.
+* Governance module + DAO features.
+* Additional social features: livestream, NFT tickets.
+* Production audits, bug bounty, mainnet launch.
+
+Total realistic TTM to mainnet-ready product: **~6–9 months** (MVP to audited, depending on team size and audit turnaround).
+
+---
+
+# 11 — Documentation plan (for devs & users)
+
+Docs must be split into **User Docs**, **Creator Docs**, **Developer Docs / API**, and **On-chain Spec**.
+
+## Docs structure (top-level)
+
+1. **Getting Started (Users)**
+
+   * What is PympFun? risks & disclaimers.
+   * Wallet setup (Phantom, Solflare).
+   * How to buy/sell (bonding curve basics).
+   * Staking & claiming rewards.
+
+2. **Creators**
+
+   * Create token walkthrough (wizard screenshots and on-chain params).
+   * Fee split options explained with examples (numbers).
+   * Anti-rug & vesting options — recommended best practices.
+   * AMM migration guide (when & how).
+
+3. **Developers (On-chain)**
+
+   * Architecture diagram.
+   * Anchor program docs: full instruction set, PDAs, account schemas, serialization.
+   * Bonding curve math (exact formulas + examples). **Must include test vectors**: sample SOL in → token out, token supply math.
+   * CPI details for DEX interaction (Raydium/Orca).
+   * Oracles usage (how to fetch Pyth price).
+
+4. **API Reference (Indexer & Operator APIs)**
+
+   * OpenAPI spec, code samples (curl & JS).
+   * Websocket events for live trades.
+
+5. **Operator / DevOps**
+
+   * Crank setup: how to run buyback worker (env vars, KMS integration).
+   * Indexer deployment (schema migrations).
+   * Monitoring & alerting playbook.
+
+6. **Security & Audits**
+
+   * External audit reports (upload), threat model, bug bounty program.
+   * Emergency procedures (pause, rollback).
+
+7. **Glossary & FAQ**
+
+## Docs delivery format
+
+* **Primary site:** Next.js docs site (MDX) with versioning (docs for each code version).
+* **Auto-generated API docs:** Swagger UI + codegen snippets.
+* **Onchain spec:** markdown with anchor instruction signatures and sample anchor tests included in repo.
+
+---
+
+# 12 — Example: Bonding curve formula (practical)
+
+Start with a **linear bonding curve** (easy & gas-cheap to compute):
+
+* Price = `base_price + k * total_supply`
+* When buy amount `Δtoken` is chosen, SOL required is integral over price:
+  `cost = ∫ (base + k * (s)) ds from s to s+Δtoken = base*Δtoken + 0.5*k*( (s+Δ)^2 - s^2 )`
+
+Provide a helper function in on-chain program to compute `tokens_out` for a given SOL_in (and vice versa). Include fixed-point math with u128 and BPS constants for safety. Provide JS/TS helper functions for UI to estimate before tx.
+
+(Implement test vectors: e.g., base_price=0.000001 SOL, k=1e-12 SOL per token, supply=0 → 1,000,000 tokens cost = X SOL — include these in developer docs.)
+
+---
+
+# 13 — Edge cases & pragmatic limitations (be candid)
+
+* **Reflection per-transfer is expensive** on Solana; use staking distribution to avoid scanning transfers.
+* **On-chain scheduled cron** is not native; rely on either (A) community cranks (anyone can call `execute_buyback` if conditions met) or (B) trusted operators via KMS. Both have tradeoffs. Crank should be permissionless where safe.
+* **Small launches** with minimal trading will not accumulate enough buyback treasury to meaningfully move price — communicate this clearly.
+* **DEX liquidity migration** requires atomic steps and slippage control; test extensively on devnet.
+* **MEV & sandwich attacks** are possible in thin markets; consider anti-front-running measures like randomized execution or time-weighted order processing in buyback.
+
+---
+
+# 14 — Example file / repo layout (suggestion)
+
+```
+pympfun/
+├─ anchor-programs/
+│  ├─ launch_manager/
+│  ├─ bonding_curve/
+│  ├─ staking_pool/
+├─ web/
+│  ├─ app/ (Next.js)
+│  ├─ docs/ (MDX)
+├─ indexer/
+│  ├─ src/
+│  ├─ migrations/
+├─ cranks/
+│  ├─ buyback-worker/
+│  ├─ mm-bot/
+├─ infra/
+│  ├─ k8s/
+│  ├─ terraform/
+├─ tests/
+├─ README.md
+```
+
+---
+
+# 15 — Acceptance criteria for developer handoff
+
+* All Anchor programs compile & pass unit + integration tests on localnet.
+* Economic simulator produces expected behavior for at least 10 scenarios (small-medium-large launch).
+* Frontend flows fully sign transactions and display correct preflight estimated results.
+* Indexer produces correct charts and holder lists within 10s of events.
+* Buyback worker performs dry-run simulation before live execution; on live, has KMS signing and monitoring.
+* One security audit obtained before mainnet launch + public audit report.
+
+---
+
+# 16 — Sample Governance & parameters (defaults and limits)
+
+* **Default trading fee**: 1.0% (governed, min 0.5% max 2%).
+* **Creator withdrawal**: allowed monthly with optional vesting schedule.
+* **Buyback threshold**: 10 USDC-equivalent by default.
+* **Anti-whale limit**: 1% of initial supply per address for first 24 hours.
+* **Emergency pause**: admin + 72-hour timelock for unpausing changes to major parameters.
+
+---
+
+# 17 — Roadmap checklist & immediate next steps for the dev team
+
+1. Finalize tokenomics & default fee templates (document exact BPS numbers).
+2. Implement Anchor program skeleton: LaunchManager + BondingCurve + FeeManager.
+3. Build localnet test cases & economic simulator.
+4. Build frontend “Create token” wizard that signs CreateLaunch with a testnet mint.
+5. Integrate Helius or QuickNode for dev indexing; implement indexer schema.
+6. Build basic buyback crank + safety checks.
+7. Conduct internal security review; schedule external audit.
+
+---
+
+# 18 — Deliverables I will provide (if you want me to continue)
+
+* Full **OpenAPI spec** for indexer + crank endpoints.
+* Anchor program **IDL** templates for each instruction (ready to paste into repo).
+* Example **economic simulation scripts** (Python/TS) with test vectors.
+* A **docs skeleton (MDX)** filled with the key sections and sample code snippets.
+
+---
+
+## Closing notes
+
+This blueprint is intentionally pragmatic: it translates Pump.fun’s simplicity into a production-grade platform while solving technical constraints on Solana (using staking pools instead of per-transfer reflections, off-chain cranks for scheduled buys, CPI to DEXes). The design balances feature richness (auto-buyback, MM support, staking rewards, AMM migration) with operational safety and realistic technical limits.
+
+If you want, I’ll now:
+
+* generate the Anchor IDL stubs and example instruction signatures, **or**
+* produce the exact OpenAPI file + sample Postgres migrations, **or**
+* scaffold the Next.js + Anchor repo structure with sample code.
+
+Which deliverable should I generate next? (No dev-time estimate — I’ll produce the artifact now.)

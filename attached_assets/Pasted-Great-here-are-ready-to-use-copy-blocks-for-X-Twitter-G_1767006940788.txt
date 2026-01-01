@@ -1,0 +1,43 @@
+Great — here are ready-to-use copy blocks for **X (Twitter)**, **GitHub**, and a longer **project description / README intro** for **PympFun**. I wrote them in English to match your previous materials — want Indonesian versions too? I can convert them.
+
+---
+
+# X (Twitter / X) bio (short)
+
+PympFun — Instant memecoin launchpad on Solana. One-click token creation, transparent on-chain fee splits, automated buyback & staking rewards. Built for degens, audited for safety. pympfun.app
+
+---
+
+# GitHub profile bio (short)
+
+PympFun — Solana-native launchpad & aggregator. Anchor programs (Rust), bonding-curve markets, stake-to-earn rewards, buyback engine, and AMM migration helpers. SDKs, examples, and docs for builders.
+
+---
+
+# Project description / README intro (long — use for website, GitHub README, store listing)
+
+**PympFun — Instant Meme Launches, Real Holder Utility (Solana)**
+
+PympFun is a production-ready Solana launchpad and marketplace that preserves the viral, one-click memecoin experience while adding real, verifiable utility for creators and communities. Launch a token in minutes — no code, no manual liquidity setup — with bonding-curve markets and configurable, on-chain economics that are fully auditable.
+
+Key capabilities:
+
+* **No-code token launch**: create a mint + bonding curve market with a guided wizard; set supply, curve, and fee templates before deploy.
+* **Transparent fee flows**: built-in, immutable fee splits that allocate revenue to platform treasury, creator allotments, buyback pools, and staking rewards.
+* **Automated buyback & burn**: accumulated buyback funds execute controlled purchases and burns using deterministic strategies to support token economics.
+* **Stake-to-earn rewards**: holders stake tokens to receive a time-weighted share of fee revenue — efficient and gas-friendly on Solana.
+* **AMM graduation & MM tooling**: helper flows to seed Raydium/Orca pools, plus a market-maker toolkit and simulators for safe strategy deployment.
+* **Social discovery & analytics**: trending feeds, token dashboards, and real-time indexer data for transparent on-chain visibility.
+
+**Tech highlights:** Anchor (Rust) programs on Solana, CPI integrations with Raydium/Orca/Serum, Pyth oracle support, an indexer-backed REST/GraphQL API, and a Next.js/React frontend with wallet adapter support (Phantom, Solflare). Off-chain cranks and bot workers run buyback and MM strategies securely via KMS-backed signers.
+
+**Why PympFun?** It bridges the speed and virality of memecoin launches with practical mechanisms that let communities capture value — without promising returns. PympFun focuses on transparency, security (audits + timelocks), and pragmatic automation so creators can launch fast and communities can participate with clarity.
+
+**Get started:** Visit **[https://pympfun.app](https://pympfun.app)** or check the docs at `/docs` (SDKs, Anchor IDLs, and API references available). Contributors welcome — see the `CONTRIBUTING.md` for setup and devnet testing.
+
+---
+
+If you want, I can also:
+
+* Provide a 1-line elevator pitch and 3 alternate X bio variants (casual / technical / investor style).
+* Generate `README.md` and `CONTRIBUTING.md` skeleton files ready to drop into your repo. Which one now?
